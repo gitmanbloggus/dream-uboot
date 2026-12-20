@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * HTC Dream (T-Mobile G1, "trout"), for U-Boot.
+ *
+ * The parts of the mainline port's qcom-msm7201a{.dtsi,-htc-dream.dts}
+ * that U-Boot drives.  Linux gets its own DTB from the boot medium.
+ */
+
+/dts-v1/;
+
+/ {
+	model = "HTC Dream";
+	compatible = "htc,dream", "qcom,msm7201a";
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	aliases {
+		mmc0 = &sdc2;
+		serial2 = &uart3;
+	};
+
+	chosen {
+		stdout-path = "serial2:115200n8";
+	};
+
+	memory@10000000 {
+		device_type = "memory";
+		reg = <0x10000000 0x06500000>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		bootph-all;
+
+		sdc2: mmc@a0500000 {
+			compatible = "qcom,msm7x01-sdcc";
+			reg = <0xa0500000 0x1000>;
+			bus-width = <4>;
+			max-frequency = <25000000>;
+		};
+
+		/* HBOOT leaves the MDDI link and the panel up */
+		framebuffer@aa200000 {
+			compatible = "qcom,msm7201a-mdp-dma2-fb";
+			bootph-all;
+			reg = <0xaa200000 0x100000>,
+			      <0xaa600000 0x1000>;
+			width = <320>;
+			height = <480>;
+		};
+
+		uart3: serial@a9c00000 {
+			compatible = "qcom,msm-uart";
+			reg = <0xa9c00000 0x1000>;
+			bootph-all;
+		};
+
+		timer@c0100000 {
+			compatible = "qcom,msm7201a-timer";
+			reg = <0xc0100000 0x100>;
+			clock-frequency = <19200000>;
+			bootph-all;
+		};
+	};
+};

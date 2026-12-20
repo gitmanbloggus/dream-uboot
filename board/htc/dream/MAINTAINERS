@@ -1,0 +1,9 @@
+HTC DREAM BOARD
+S:	Maintained
+F:	board/htc/dream/
+F:	include/configs/htc_dream.h
+F:	configs/htc_dream_defconfig
+F:	arch/arm/dts/msm7201a-htc-dream.dts
+F:	drivers/serial/serial_msm_uart.c
+F:	drivers/timer/msm7201a_timer.c
+F:	drivers/mmc/msm7x01_sdcc.c

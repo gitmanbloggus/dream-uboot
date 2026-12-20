@@ -1,0 +1,2450 @@
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+index 93a0c663043f30e706951bf49e8ed5e1cf12729e..53a07d824cf56af73d75fc88438512ccaac19285 100644
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -713,6 +713,18 @@ config ARCH_BCMBCA
+ 	select OF_CONTROL
+ 	imply CMD_DM
+ 
++config TARGET_HTC_DREAM
++	bool "HTC Dream (T-Mobile G1, Qualcomm MSM7201A)"
++	select CPU_ARM1136
++	select DM
++	select DM_SERIAL
++	select OF_CONTROL
++	select SKIP_LOWLEVEL_INIT
++	imply CMD_DM
++	help
++	  Support for the HTC Dream, chainloaded by HTC's HBOOT as the
++	  kernel of an Android boot image.
++
+ config TARGET_VEXPRESS_CA9X4
+ 	bool "Support vexpress_ca9x4"
+ 	select CPU_V7A
+@@ -2472,6 +2484,7 @@ source "arch/arm/mach-nexell/Kconfig"
+ source "arch/arm/mach-npcm/Kconfig"
+ 
+ source "board/armltd/total_compute/Kconfig"
++source "board/htc/dream/Kconfig"
+ source "board/armltd/corstone1000/Kconfig"
+ source "board/bosch/shc/Kconfig"
+ source "board/bosch/guardian/Kconfig"
+diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
+index cf4674042a2c86301694d61e117ad7448d065252..1d85724cf71021c2c59f6cd369234b50644578b4 100644
+--- a/arch/arm/dts/Makefile
++++ b/arch/arm/dts/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0+
+ 
++dtb-$(CONFIG_TARGET_HTC_DREAM) += msm7201a-htc-dream.dtb
+ dtb-$(CONFIG_TARGET_SMARTWEB) += at91sam9260-smartweb.dtb
+ dtb-$(CONFIG_TARGET_TAURUS) += at91sam9g20-taurus.dtb
+ dtb-$(CONFIG_TARGET_CORVUS) += at91sam9g45-corvus.dtb
+diff --git a/arch/arm/dts/msm7201a-htc-dream.dts b/arch/arm/dts/msm7201a-htc-dream.dts
+new file mode 100644
+index 0000000000000000000000000000000000000000..864175ea7738f751894324a5af0d1cd0531a1aea
+--- /dev/null
++++ b/arch/arm/dts/msm7201a-htc-dream.dts
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * HTC Dream (T-Mobile G1, "trout"), for U-Boot.
++ *
++ * The parts of the mainline port's qcom-msm7201a{.dtsi,-htc-dream.dts}
++ * that U-Boot drives.  Linux gets its own DTB from the boot medium.
++ */
++
++/dts-v1/;
++
++/ {
++	model = "HTC Dream";
++	compatible = "htc,dream", "qcom,msm7201a";
++	#address-cells = <1>;
++	#size-cells = <1>;
++
++	aliases {
++		mmc0 = &sdc2;
++		serial2 = &uart3;
++	};
++
++	chosen {
++		stdout-path = "serial2:115200n8";
++	};
++
++	memory@10000000 {
++		device_type = "memory";
++		reg = <0x10000000 0x06500000>;
++	};
++
++	soc {
++		compatible = "simple-bus";
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges;
++		bootph-all;
++
++		sdc2: mmc@a0500000 {
++			compatible = "qcom,msm7x01-sdcc";
++			reg = <0xa0500000 0x1000>;
++			bus-width = <4>;
++			max-frequency = <25000000>;
++		};
++
++		/* HBOOT leaves the MDDI link and the panel up */
++		framebuffer@aa200000 {
++			compatible = "qcom,msm7201a-mdp-dma2-fb";
++			bootph-all;
++			reg = <0xaa200000 0x100000>,
++			      <0xaa600000 0x1000>;
++			width = <320>;
++			height = <480>;
++		};
++
++		uart3: serial@a9c00000 {
++			compatible = "qcom,msm-uart";
++			reg = <0xa9c00000 0x1000>;
++			bootph-all;
++		};
++
++		timer@c0100000 {
++			compatible = "qcom,msm7201a-timer";
++			reg = <0xc0100000 0x100>;
++			clock-frequency = <19200000>;
++			bootph-all;
++		};
++	};
++};
+diff --git a/board/htc/dream/Kconfig b/board/htc/dream/Kconfig
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b17933a657ef3aed01cde24714173d8fd1a1b27
+--- /dev/null
++++ b/board/htc/dream/Kconfig
+@@ -0,0 +1,12 @@
++if TARGET_HTC_DREAM
++
++config SYS_BOARD
++	default "dream"
++
++config SYS_VENDOR
++	default "htc"
++
++config SYS_CONFIG_NAME
++	default "htc_dream"
++
++endif
+diff --git a/board/htc/dream/MAINTAINERS b/board/htc/dream/MAINTAINERS
+new file mode 100644
+index 0000000000000000000000000000000000000000..e071248eb36a96abb94bb76b2abb6f90cf37d786
+--- /dev/null
++++ b/board/htc/dream/MAINTAINERS
+@@ -0,0 +1,9 @@
++HTC DREAM BOARD
++S:	Maintained
++F:	board/htc/dream/
++F:	include/configs/htc_dream.h
++F:	configs/htc_dream_defconfig
++F:	arch/arm/dts/msm7201a-htc-dream.dts
++F:	drivers/serial/serial_msm_uart.c
++F:	drivers/timer/msm7201a_timer.c
++F:	drivers/mmc/msm7x01_sdcc.c
+diff --git a/board/htc/dream/Makefile b/board/htc/dream/Makefile
+new file mode 100644
+index 0000000000000000000000000000000000000000..0f648b3a50609131ade4a9d272f61cd808e9af4f
+--- /dev/null
++++ b/board/htc/dream/Makefile
+@@ -0,0 +1,3 @@
++# SPDX-License-Identifier: GPL-2.0+
++
++obj-y	:= dream.o proc_comm.o bootsel.o keys.o bootxnu.o
+diff --git a/board/htc/dream/bootsel.c b/board/htc/dream/bootsel.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..aaa70e61a58a2900638690d5f3bb616978b230ba
+--- /dev/null
++++ b/board/htc/dream/bootsel.c
+@@ -0,0 +1,216 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * bootsel: a boot image selector for the HTC Dream.
++ *
++ * Scans the SD card's first partition (/ and /boot) for Android boot
++ * images, turns each into a bootmenu entry (fatload + bootm), adds the
++ * fixed entries and runs bootmenu.  The last choice becomes the default
++ * (saved to the environment only when it changes).
++ */
++
++#include <command.h>
++#include <asm/cache.h>
++#include <env.h>
++#include <fs.h>
++#include <log.h>
++#include <malloc.h>
++#include <vsprintf.h>
++#include <linux/ctype.h>
++#include <linux/string.h>
++
++#define BOOTSEL_DEV	"mmc"
++#define BOOTSEL_PART	"0:1"
++#define BOOTSEL_MAX	24
++#define ABOOT_MAGIC	"ANDROID!"
++
++static const char *const bootsel_dirs[] = { "/", "/boot" };
++
++static bool has_img_suffix(const char *name)
++{
++	size_t n = strlen(name);
++
++	return n > 4 && !strcasecmp(name + n - 4, ".img");
++}
++
++/* Android boot image? Fill in the header's board name if there is one. */
++static bool is_bootimg(const char *path, char *bname, size_t blen)
++{
++	char hdr[0x40] __aligned(ARCH_DMA_MINALIGN);
++	loff_t got;
++	int i;
++
++	if (fs_set_blk_dev(BOOTSEL_DEV, BOOTSEL_PART, FS_TYPE_ANY))
++		return false;
++	if (fs_read(path, (ulong)hdr, 0, sizeof(hdr), &got) ||
++	    got < sizeof(hdr) || memcmp(hdr, ABOOT_MAGIC, 8))
++		return false;
++
++	/* boot_img_hdr_v0.name: 16 bytes at 0x30 */
++	for (i = 0; i < 16 && i < blen - 1 && hdr[0x30 + i]; i++)
++		bname[i] = isprint(hdr[0x30 + i]) ? hdr[0x30 + i] : '?';
++	bname[i] = '\0';
++
++	return true;
++}
++
++static int add_entry(int n, const char *title, const char *cmd)
++{
++	char var[16];
++	char *val;
++
++	val = malloc(strlen(title) + strlen(cmd) + 2);
++	if (!val)
++		return n;
++	sprintf(val, "%s=%s", title, cmd);
++	snprintf(var, sizeof(var), "bootmenu_%d", n);
++	env_set(var, val);
++	free(val);
++
++	return n + 1;
++}
++
++/* the command an entry runs: remember it as the default, then boot */
++static void entry_cmd(char *buf, size_t len, int n, const char *action)
++{
++	snprintf(buf, len,
++		 "if test \"${bootmenu_default}\" != %d; then "
++		 "setenv bootmenu_default %d; saveenv; fi; %s",
++		 n, n, action);
++}
++
++static int scan_images(int n)
++{
++	char path[FS_DIRENT_NAME_LEN + 8], title[96], bname[17];
++	char action[FS_DIRENT_NAME_LEN + 96], cmd[sizeof(action) + 96];
++	char *found[BOOTSEL_MAX];
++	int nfound = 0, d, i;
++
++	for (d = 0; d < ARRAY_SIZE(bootsel_dirs); d++) {
++		struct fs_dir_stream *dirs;
++		struct fs_dirent *de;
++
++		if (fs_set_blk_dev(BOOTSEL_DEV, BOOTSEL_PART, FS_TYPE_ANY))
++			return n;
++		dirs = fs_opendir(bootsel_dirs[d]);
++		if (!dirs)
++			continue;
++		while ((de = fs_readdir(dirs)) && nfound < BOOTSEL_MAX) {
++			if (de->type != FS_DT_REG || !has_img_suffix(de->name))
++				continue;
++			snprintf(path, sizeof(path), "%s%s%s", bootsel_dirs[d],
++				 d ? "/" : "", de->name);
++			found[nfound] = strdup(path);
++			if (found[nfound])
++				nfound++;
++		}
++		fs_closedir(dirs);
++	}
++
++	/* fs_read needs the directory streams closed: check headers now */
++	for (i = 0; i < nfound; i++) {
++		if (is_bootimg(found[i], bname, sizeof(bname))) {
++			if (*bname && strcmp(bname, "u-boot"))
++				snprintf(title, sizeof(title), "%s  (%s)",
++					 found[i], bname);
++			else
++				snprintf(title, sizeof(title), "%s", found[i]);
++			if (strcmp(bname, "u-boot")) {
++				snprintf(action, sizeof(action),
++					 "fatload " BOOTSEL_DEV " " BOOTSEL_PART
++					 " ${loadaddr} %s && bootm ${loadaddr}",
++					 found[i]);
++				entry_cmd(cmd, sizeof(cmd), n, action);
++				n = add_entry(n, title, cmd);
++			}
++		}
++		free(found[i]);
++	}
++
++	return n;
++}
++
++/*
++ * iPhoneOS (XNU) on the SD card: /xnu/kernel.mo (decrypted kernelcache
++ * Mach-O), /xnu/devtree.img2, /xnu/xmon.bin (S5L8900 translation monitor)
++ * and optionally /xnu/restore.hfs (ramdisk root).  See ios-port/.
++ */
++#define XNU_DIR "/xnu/"
++
++static bool sd_has(const char *path)
++{
++	return !fs_set_blk_dev(BOOTSEL_DEV, BOOTSEL_PART, FS_TYPE_ANY) &&
++	       fs_exists(path);
++}
++
++static int add_xnu(int n)
++{
++	bool rd;
++	char cmd[256];
++
++	if (!sd_has(XNU_DIR "kernel.mo") || !sd_has(XNU_DIR "devtree.img2") ||
++	    !sd_has(XNU_DIR "xmon.bin"))
++		return n;
++	rd = sd_has(XNU_DIR "restore.hfs");
++	if (!env_get("xnu_bootargs"))
++		env_set("xnu_bootargs", rd ? "rd=md0 -v serial=3" : "-v serial=3");
++	env_set("xnu_boot",
++		"fatload " BOOTSEL_DEV " " BOOTSEL_PART " 0x11000000 " XNU_DIR "kernel.mo && "
++		"fatload " BOOTSEL_DEV " " BOOTSEL_PART " 0x11800000 " XNU_DIR "devtree.img2 && "
++		"fatload " BOOTSEL_DEV " " BOOTSEL_PART " 0x11c00000 " XNU_DIR "xmon.bin && "
++		"if fatload " BOOTSEL_DEV " " BOOTSEL_PART " 0x12000000 " XNU_DIR "restore.hfs; then "
++		"bootxnu 0x11000000 0x11800000 0x11c00000 0x12000000 ${filesize}; else "
++		"bootxnu 0x11000000 0x11800000 0x11c00000; fi");
++	entry_cmd(cmd, sizeof(cmd), n, "run xnu_boot");
++	return add_entry(n, rd ? "iPhoneOS 1.1.5 (XNU, ramdisk)" : "iPhoneOS 1.1.5 (XNU)",
++			 cmd);
++}
++
++static int do_bootsel(struct cmd_tbl *cmdtp, int flag, int argc,
++		      char *const argv[])
++{
++	char cmd[256];
++	int n = 0, nimg, i;
++	char var[16];
++
++	/* drop a previous run's entries */
++	for (i = 0; i < 64; i++) {
++		snprintf(var, sizeof(var), "bootmenu_%d", i);
++		if (!env_get(var))
++			break;
++		env_set(var, NULL);
++	}
++
++	n = scan_images(n);
++	n = add_xnu(n);
++	nimg = n;
++
++	entry_cmd(cmd, sizeof(cmd), n, "bootflow scan -lb");
++	n = add_entry(n, "Standard boot (extlinux)", cmd);
++	n = add_entry(n, "HBOOT fastboot", "reboot bootloader");
++	n = add_entry(n, "Recovery", "reboot recovery");
++	n = add_entry(n, "U-Boot shell", "echo; echo type 'bootsel' for the menu");
++	n = add_entry(n, "Power off", "poweroff");
++
++	printf("bootsel: %d boot image%s on " BOOTSEL_DEV " " BOOTSEL_PART "\n",
++	       nimg, nimg == 1 ? "" : "s");
++
++	if (!nimg) {
++		printf("bootsel: no images, SD diagnostics:\n");
++		run_command("echo ${sdc2_log}; mmc rescan; mmc info", 0);
++		run_command("sleep 10", 0);
++	}
++
++	/* a stale default (an image that is gone) falls back to the first */
++	i = env_get_ulong("bootmenu_default", 10, 0);
++	if (i >= n)
++		env_set("bootmenu_default", "0");
++
++	return run_command("bootmenu ${bootsel_delay}", 0) ?
++	       CMD_RET_FAILURE : CMD_RET_SUCCESS;
++}
++
++U_BOOT_CMD(bootsel, 1, 0, do_bootsel,
++	   "choose a boot image from the SD card",
++	   "- list the Android boot images in " BOOTSEL_DEV " " BOOTSEL_PART
++	   " (/ and /boot)\n"
++	   "    and boot the one chosen; the choice is remembered");
+diff --git a/board/htc/dream/bootxnu.c b/board/htc/dream/bootxnu.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..490fe7f603b54a745614f5233442385eebb11708
+--- /dev/null
++++ b/board/htc/dream/bootxnu.c
+@@ -0,0 +1,405 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * bootxnu: boot an iPhoneOS 1.x XNU kernel (decrypted, decompressed Mach-O
++ * from a kernelcache) on the HTC Dream, doing iBoot's job:
++ *
++ *   - copy the Mach-O segments to PA XNU_PHYS (VA XNU_VIRT),
++ *   - copy the Apple DeviceTree (raw, or IMG2-wrapped) after the kernel and
++ *     fill in what iBoot fills: /memory, /chosen/memory-map DeviceTree,
++ *     cpu0 frequencies, debug-enabled,
++ *   - build boot_args (Revision 1, Version 4) and enter the kernel with the
++ *     MMU and caches off, r0 = boot_args.
++ *
++ *   bootxnu <macho addr> <devicetree addr> [xmon addr [ramdisk addr size]]
++ *
++ * A ramdisk (raw HFS+, e.g. the decrypted restore ramdisk) goes right after
++ * xmon, below topOfKernelData, and is published the way iBoot does it: a
++ * /chosen/memory-map MemoryMapReserved-0 entry renamed "RAMDisk" holding
++ * (VA, length).  Boot it with xnu_bootargs "rd=md0 ...".  It is copied last
++ * (its destination may overlap where the kernel file was loaded), so load it
++ * above the end of that destination.
++ *
++ * With xmon (ios-port/monitor: the S5L8900 -> MSM7201A translation
++ * monitor), the image goes to MON_PA inside [physBase, topOfKernelData) and
++ * the arm_init literal XNU's entry code jumps through is pointed at it.
++ *
++ * The command line comes from ${xnu_bootargs}.  XNU only gets the memory
++ * Linux gets (the modem, GPU and ADSP carve-outs stay untouched):
++ *   0x10000000-0x16300000  XNU RAM
++ *   0x16300000-0x16400000  XNU framebuffer (320x480x32)
++ * The same layout as ios-port/tools/mkboot.py.
++ */
++
++#include <command.h>
++#include <cpu_func.h>
++#include <env.h>
++#include <irq_func.h>
++#include <asm/u-boot-arm.h>
++#include <vsprintf.h>
++#include <linux/string.h>
++#include <linux/types.h>
++
++#define XNU_PHYS	0x10000000UL
++#define XNU_VIRT	0xc0000000UL
++#define APPS_END	0x16400000UL
++#define FB_PA		(APPS_END - 0x100000)
++#define FB_W		320
++#define FB_H		480
++#define FB_BPP		32
++#define XNU_MEMSIZE	(FB_PA - XNU_PHYS)
++
++#define MON_PA		0x10700000UL	/* xmon is linked at VA 0xc0700000 */
++#define XMON_MAGIC	0x4e4f4d58	/* 'XMON' */
++
++#define PAGE16K(x)	(((x) + 0x3fff) & ~0x3fffUL)
++
++struct xnu_boot_args {
++	u16 revision;
++	u16 version;
++	u32 virt_base;
++	u32 phys_base;
++	u32 mem_size;
++	u32 top_of_kernel_data;
++	u32 v_base, v_display, v_row_bytes, v_width, v_height, v_depth;
++	u32 machine_type;
++	u32 device_tree_p;	/* virtual */
++	u32 device_tree_len;
++	char cmdline[256];
++} __packed;
++
++struct mh32 {
++	u32 magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags;
++};
++
++struct seg32 {
++	u32 cmd, cmdsize;
++	char segname[16];
++	u32 vmaddr, vmsize, fileoff, filesize, maxprot, initprot, nsects, flags;
++};
++
++/* Apple DeviceTree: node = nprops, nchildren, props..., children...;
++ * prop = name[32], u32 length (bit 31 = placeholder), value padded to 4. */
++struct adt_prop {
++	char name[32];
++	u32 len;
++	u8 val[];
++};
++
++static u8 *adt_skip(u8 *n)
++{
++	u32 np = ((u32 *)n)[0], nc = ((u32 *)n)[1], i;
++	u8 *p = n + 8;
++
++	for (i = 0; i < np; i++) {
++		struct adt_prop *pr = (struct adt_prop *)p;
++
++		p += sizeof(*pr) + (((pr->len & 0x7fffffff) + 3) & ~3);
++	}
++	for (i = 0; i < nc; i++)
++		p = adt_skip(p);
++	return p;
++}
++
++static struct adt_prop *adt_prop(u8 *n, const char *name)
++{
++	u32 np = ((u32 *)n)[0], i;
++	u8 *p = n + 8;
++
++	for (i = 0; i < np; i++) {
++		struct adt_prop *pr = (struct adt_prop *)p;
++
++		if (!strncmp(pr->name, name, sizeof(pr->name)))
++			return pr;
++		p += sizeof(*pr) + (((pr->len & 0x7fffffff) + 3) & ~3);
++	}
++	return NULL;
++}
++
++/* child of n called name */
++static u8 *adt_child(u8 *n, const char *name)
++{
++	u32 nc = ((u32 *)n)[1], i;
++	u8 *c = n + 8, *p;
++
++	/* skip n's props to reach its first child */
++	for (i = 0, p = c; i < ((u32 *)n)[0]; i++) {
++		struct adt_prop *pr = (struct adt_prop *)p;
++
++		p += sizeof(*pr) + (((pr->len & 0x7fffffff) + 3) & ~3);
++	}
++	for (i = 0; i < nc; i++) {
++		struct adt_prop *pr = adt_prop(p, "name");
++
++		if (pr && !strcmp((char *)pr->val, name))
++			return p;
++		p = adt_skip(p);
++	}
++	return NULL;
++}
++
++/*
++ * DeviceTree nodes for S5L hardware the Dream doesn't have (or that xmon
++ * doesn't model yet): their compatible is overwritten with "disabled" in
++ * place, so no driver matches.  Same list as ios-port/tools/mkboot.py.
++ */
++static const char *const xnu_prune[] = {
++	"fmc,", "adm,", "ceata,", "rsecc,", "nand",
++	"mbx,", "clcd,", "tv-out,", "mpl-tx,", "lcd,",
++	"camin,", "jpeg,", "h264bpd,", "mpvd,",
++	"sdio,", "usb-otg,", "usb-device,", "usb-host,", "otgphyctrl,",
++	"i2s,", "audio-", "accelerometer,", "als,", "temp-sens,", "pmu,",
++	"wdt,", "multi-touch,", "dock,", "charger,",
++};
++
++static int adt_prune(u8 *n)
++{
++	struct adt_prop *pr = adt_prop(n, "compatible");
++	u32 nc = ((u32 *)n)[1], i, cnt = 0, len;
++	u8 *p;
++
++	if (pr) {
++		len = pr->len & 0x7fffffff;
++		for (i = 0; i < ARRAY_SIZE(xnu_prune); i++)
++			if (!strncmp((char *)pr->val, xnu_prune[i], strlen(xnu_prune[i]))) {
++				memset(pr->val, 0, len);
++				memcpy(pr->val, "disabled", len < 9 ? len : 9);
++				cnt++;
++				break;
++			}
++	}
++	/* children start after n's props */
++	p = n + 8;
++	for (i = 0; i < ((u32 *)n)[0]; i++) {
++		struct adt_prop *q = (struct adt_prop *)p;
++
++		p += sizeof(*q) + (((q->len & 0x7fffffff) + 3) & ~3);
++	}
++	for (i = 0; i < nc; i++) {
++		cnt += adt_prune(p);
++		p = adt_skip(p);
++	}
++	return cnt;
++}
++
++/* "/a/b:prop" = words */
++static int adt_set(u8 *root, const char *path, const u32 *w, int nw)
++{
++	char buf[64], *s = buf, *tok;
++	struct adt_prop *pr;
++	u8 *n = root;
++
++	strlcpy(buf, path, sizeof(buf));
++	tok = strchr(buf, ':');
++	if (!tok)
++		return -1;
++	*tok++ = 0;
++	while (*s == '/')
++		s++;
++	while (*s) {
++		char *e = strchr(s, '/');
++
++		if (e)
++			*e = 0;
++		n = adt_child(n, s);
++		if (!n)
++			goto missing;
++		s = e ? e + 1 : s + strlen(s);
++	}
++	pr = adt_prop(n, tok);
++	if (!pr || (pr->len & 0x7fffffff) < nw * 4)
++		goto missing;
++	memcpy(pr->val, w, nw * 4);
++	return 0;
++missing:
++	printf("bootxnu: DeviceTree has no %s\n", path);
++	return -1;
++}
++
++static int do_bootxnu(struct cmd_tbl *cmdtp, int flag, int argc,
++		      char *const argv[])
++{
++	static const struct { const char *p; u32 hz; } freqs[] = {
++		{ "/cpus/cpu0:clock-frequency", 384000000 },
++		{ "/cpus/cpu0:bus-frequency", 96000000 },
++		{ "/cpus/cpu0:memory-frequency", 96000000 },
++		{ "/cpus/cpu0:peripheral-frequency", 48000000 },
++		{ "/cpus/cpu0:fixed-frequency", 24000000 },
++		{ "/cpus/cpu0:timebase-frequency", 19200000 },
++	};
++	struct mh32 *mh;
++	struct xnu_boot_args *ba;
++	ulong kend = 0, entry = 0, dt_pa, ba_pa, top, dt_len;
++	u8 *macho, *dt, *cmd, *mon = NULL, *rd = NULL;
++	ulong rd_pa = 0, rd_len = 0;
++	u32 *mh_mon = NULL;
++	u32 w[2], i;
++	const char *cl;
++	void (*kernel)(struct xnu_boot_args *);
++
++	if (argc < 3)
++		return CMD_RET_USAGE;
++	macho = (u8 *)hextoul(argv[1], NULL);
++	dt = (u8 *)hextoul(argv[2], NULL);
++	mh = (struct mh32 *)macho;
++	if (mh->magic != 0xfeedface) {
++		printf("bootxnu: no 32-bit Mach-O at %p\n", macho);
++		return CMD_RET_FAILURE;
++	}
++	if (!memcmp(dt, "2gmI", 4))		/* IMG2 wrapper */
++		dt += 0x400;
++
++	/* the DeviceTree goes after the kernel, so find the kernel's end first */
++	cmd = macho + sizeof(*mh);
++	for (i = 0; i < mh->ncmds; i++, cmd += ((u32 *)cmd)[1]) {
++		struct seg32 *s = (struct seg32 *)cmd;
++
++		if (s->cmd == 1 && s->vmsize && s->vmaddr >= XNU_VIRT &&
++		    s->vmaddr + s->vmsize - XNU_VIRT + XNU_PHYS > kend)
++			kend = s->vmaddr + s->vmsize - XNU_VIRT + XNU_PHYS;
++		if (s->cmd == 5)		/* LC_UNIXTHREAD: r15 */
++			entry = ((u32 *)cmd)[4 + 15];
++	}
++	if (!kend || !entry) {
++		printf("bootxnu: no segments or entry point\n");
++		return CMD_RET_FAILURE;
++	}
++	dt_len = adt_skip(dt) - dt;
++	dt_pa = PAGE16K(kend);
++	ba_pa = PAGE16K(dt_pa + dt_len);
++	top = PAGE16K(ba_pa + sizeof(*ba));
++	if (argc > 3) {
++		mon = (u8 *)hextoul(argv[3], NULL);
++		mh_mon = (u32 *)mon;
++		if (mh_mon[0] != XMON_MAGIC) {
++			printf("bootxnu: no xmon image at %p\n", mon);
++			return CMD_RET_FAILURE;
++		}
++		if (top > MON_PA) {
++			printf("bootxnu: kernel data reaches %#lx, past xmon at %#lx\n",
++			       top, MON_PA);
++			return CMD_RET_FAILURE;
++		}
++		top = PAGE16K(MON_PA + mh_mon[3]);
++		if ((ulong)mon < top + 0x5000) {
++			printf("bootxnu: load xmon above %#lx\n", top + 0x5000);
++			return CMD_RET_FAILURE;
++		}
++	}
++	if (argc > 5 && mon) {
++		rd = (u8 *)hextoul(argv[4], NULL);
++		rd_len = hextoul(argv[5], NULL);
++		rd_pa = top;
++		if (rd_pa + rd_len + 0x5000 > FB_PA) {
++			printf("bootxnu: ramdisk too big (%#lx)\n", rd_len);
++			return CMD_RET_FAILURE;
++		}
++		if ((ulong)rd < PAGE16K(rd_pa + rd_len) + 0x5000) {
++			printf("bootxnu: load the ramdisk above %#lx\n",
++			       PAGE16K(rd_pa + rd_len) + 0x5000);
++			return CMD_RET_FAILURE;
++		}
++	}
++	if ((ulong)macho < top + 0x5000 || (ulong)dt < top + 0x5000) {
++		printf("bootxnu: load the files above %#lx\n", top + 0x5000);
++		return CMD_RET_FAILURE;
++	}
++
++	/* DeviceTree first: the kernel copy below may overwrite nothing of it,
++	 * since both sources sit above top (checked) */
++	memmove((void *)dt_pa, dt, dt_len);
++	dt = (u8 *)dt_pa;
++	w[0] = XNU_PHYS; w[1] = XNU_MEMSIZE;
++	if (adt_set(dt, "/memory:reg", w, 2))
++		return CMD_RET_FAILURE;
++	/* memory-map entries are kernel virtual addresses on ARM */
++	w[0] = dt_pa - XNU_PHYS + XNU_VIRT; w[1] = dt_len;
++	adt_set(dt, "/chosen/memory-map:DeviceTree", w, 2);
++	if (rd) {
++		u8 *mm = adt_child(adt_child(dt, "chosen"), "memory-map");
++		struct adt_prop *pr = mm ? adt_prop(mm, "MemoryMapReserved-0") : NULL;
++
++		if (!pr) {
++			printf("bootxnu: no MemoryMapReserved-0 for the ramdisk\n");
++			return CMD_RET_FAILURE;
++		}
++		memset(pr->name, 0, sizeof(pr->name));
++		strcpy(pr->name, "RAMDisk");
++		w[0] = rd_pa - XNU_PHYS + XNU_VIRT; w[1] = rd_len;
++		memcpy(pr->val, w, 8);
++		top = PAGE16K(rd_pa + rd_len);
++	}
++	for (i = 0; i < ARRAY_SIZE(freqs); i++)
++		adt_set(dt, freqs[i].p, &freqs[i].hz, 1);
++	w[0] = 1;
++	adt_set(dt, "/chosen:debug-enabled", w, 1);
++	if (env_get_yesno("xnu_noprune") != 1)
++		printf("bootxnu: disabled %d DeviceTree nodes\n", adt_prune(dt));
++
++	ba = (struct xnu_boot_args *)ba_pa;
++	memset(ba, 0, sizeof(*ba));
++	ba->revision = 1;
++	ba->version = 4;	/* pe_identify_machine: "Epoch Mismatch" otherwise */
++	ba->virt_base = XNU_VIRT;
++	ba->phys_base = XNU_PHYS;
++	ba->mem_size = XNU_MEMSIZE;
++	ba->top_of_kernel_data = top;	/* XNU builds its page tables here */
++	ba->v_base = FB_PA;
++	ba->v_display = 1;
++	ba->v_row_bytes = FB_W * FB_BPP / 8;
++	ba->v_width = FB_W;
++	ba->v_height = FB_H;
++	ba->v_depth = FB_BPP;
++	ba->device_tree_p = dt_pa - XNU_PHYS + XNU_VIRT;
++	ba->device_tree_len = dt_len;
++	cl = env_get("xnu_bootargs");
++	strlcpy(ba->cmdline, cl ? cl : "-v serial=3", sizeof(ba->cmdline));
++
++	/* segments: file part, then zero the rest (bss) */
++	cmd = macho + sizeof(*mh);
++	for (i = 0; i < mh->ncmds; i++, cmd += ((u32 *)cmd)[1]) {
++		struct seg32 *s = (struct seg32 *)cmd;
++		u8 *d;
++
++		if (s->cmd != 1 || !s->vmsize || s->vmaddr < XNU_VIRT)
++			continue;
++		d = (u8 *)(s->vmaddr - XNU_VIRT + XNU_PHYS);
++		memmove(d, macho + s->fileoff, s->filesize);
++		memset(d + s->filesize, 0, s->vmsize - s->filesize);
++	}
++
++	if (mon) {
++		/* entry code starts with ldr lr, [pc, #imm]: the arm_init literal */
++		u32 *e = (u32 *)(entry - XNU_VIRT + XNU_PHYS), *lit;
++
++		if ((*e & 0xfffff000) != 0xe59fe000) {
++			printf("bootxnu: unexpected entry insn %#x, not using xmon\n", *e);
++		} else {
++			lit = (u32 *)((u8 *)e + 8 + (*e & 0xfff));
++			memmove((void *)MON_PA, mon, mh_mon[3]);
++			((u32 *)MON_PA)[2] = *lit;	/* original arm_init */
++			*lit = MON_PA - XNU_PHYS + XNU_VIRT + mh_mon[1];
++			printf("bootxnu: xmon at %#lx (%#x bytes), arm_init %#x\n",
++			       MON_PA, mh_mon[3], ((u32 *)MON_PA)[2]);
++		}
++	}
++
++	if (rd) {
++		memmove((void *)rd_pa, rd, rd_len);	/* last: may overlap the macho */
++		printf("bootxnu: ramdisk at %#lx (%#lx bytes)\n", rd_pa, rd_len);
++	}
++
++	printf("bootxnu: kernel %#lx-%#lx entry %#lx, DT %#lx (%#lx), boot_args %#lx, top %#lx\n",
++	       XNU_PHYS, kend, entry, dt_pa, dt_len, ba_pa, top);
++	printf("bootxnu: cmdline \"%s\"\n", ba->cmdline);
++
++	kernel = (void *)(entry - XNU_VIRT + XNU_PHYS);
++	disable_interrupts();
++	cleanup_before_linux();		/* caches off and clean */
++	kernel(ba);
++	return CMD_RET_FAILURE;
++}
++
++U_BOOT_CMD(bootxnu, 6, 0, do_bootxnu,
++	   "boot an iPhoneOS 1.x XNU kernel (Mach-O + Apple DeviceTree)",
++	   "<macho addr> <devicetree addr> [xmon addr [ramdisk addr size]]\n"
++	   "    command line from ${xnu_bootargs} (default \"-v serial=3\")");
+diff --git a/board/htc/dream/dream.c b/board/htc/dream/dream.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f4146c62b389bc072af39f761be039f0bd97bb9
+--- /dev/null
++++ b/board/htc/dream/dream.c
+@@ -0,0 +1,246 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * HTC Dream (T-Mobile G1, "trout"), Qualcomm MSM7201A
++ *
++ * U-Boot runs as the kernel of an Android boot image: HBOOT has set up
++ * SDRAM, the clocks, MDDI and UART3 and jumps here with the MMU off.
++ */
++
++#include <command.h>
++#include <env.h>
++#include <fdtdec.h>
++#include <init.h>
++#include <hang.h>
++#include <linux/delay.h>
++#include <linux/errno.h>
++#include <linux/string.h>
++#include <asm/io.h>
++#include <asm/setup.h>
++#include <asm/global_data.h>
++#include "proc_comm.h"
++
++DECLARE_GLOBAL_DATA_PTR;
++
++/* where HBOOT leaves its ATAGs (r2) */
++#define HBOOT_ATAGS		0x10000100
++
++int dram_init(void)
++{
++	return fdtdec_setup_mem_size_base();
++}
++
++int dram_init_banksize(void)
++{
++	return fdtdec_setup_memory_banksize();
++}
++
++/*
++ * The microSD slot (SDC2): pins 62-67 to alt2, gp6 at 2.85 V, the
++ * controller's clocks on.  As the mainline DT's sdc2_default state and
++ * vreg_gp6 do it.
++ */
++static char sdc2_log[96];
++static int sdc2_len;
++#define SDLOG(...) (sdc2_len += snprintf(sdc2_log + sdc2_len, \
++		    sizeof(sdc2_log) - sdc2_len, __VA_ARGS__))
++
++static int sdc2_failed;
++
++static void dream_sdc2_power(void)
++{
++	static const u32 pins[] = {
++		TLMM_CFG(62, 2, 1, TLMM_PULL_NONE, 8),
++		TLMM_CFG(63, 2, 1, TLMM_PULL_UP, 8),
++		TLMM_CFG(64, 2, 1, TLMM_PULL_UP, 8),
++		TLMM_CFG(65, 2, 1, TLMM_PULL_UP, 8),
++		TLMM_CFG(66, 2, 1, TLMM_PULL_UP, 4),
++		TLMM_CFG(67, 2, 1, TLMM_PULL_UP, 4),
++	};
++	u32 a, b;
++	int i, ret;
++
++	for (i = 0; i < ARRAY_SIZE(pins); i++) {
++		a = pins[i];
++		ret = proc_comm(PCOM_RPC_GPIO_TLMM_CONFIG_EX, &a, NULL);
++		if (ret) {
++			SDLOG("pin%d:%d ", 62 + i, ret);
++			sdc2_failed = 1;
++		}
++	}
++
++	a = PCOM_VREG_GP6;
++	b = 2850;
++	ret = proc_comm(PCOM_VREG_SET_LEVEL, &a, &b);
++	a = PCOM_VREG_GP6;
++	b = 1;
++	SDLOG("sdc2: gp6 level %d", ret);
++	ret = proc_comm(PCOM_VREG_SWITCH, &a, &b);
++	SDLOG(", on %d", ret);
++	if (ret)
++		sdc2_failed = 1;
++
++	a = PCOM_SDC2_PCLK;
++	ret = proc_comm(PCOM_CLKCTL_RPC_ENABLE, &a, NULL);
++	SDLOG(", pclk %d", ret);
++	a = PCOM_SDC2_CLK;
++	ret = proc_comm(PCOM_CLKCTL_RPC_ENABLE, &a, NULL);
++	SDLOG(", clk %d", ret);
++}
++
++int board_init(void)
++{
++	gd->bd->bi_boot_params = HBOOT_ATAGS;
++	dream_sdc2_power();
++
++	return 0;
++}
++
++/* SDC2's card clock is set by the modem; the SDCC driver calls this */
++int msm_sdcc_set_clock(unsigned long base, unsigned int hz)
++{
++	u32 id, rate = hz;
++
++	if (base != 0xa0500000)
++		return -ENODEV;
++	id = PCOM_SDC2_CLK;
++
++	{
++		int r = proc_comm(PCOM_CLKCTL_RPC_SET_RATE, &id, &rate);
++
++		if (r)
++			printf("sdc2: set rate %u Hz: %d\n", hz, r);
++		return r;
++	}
++}
++
++/*
++ * HBOOT's ATAGs: bootm writes its own list over them at HBOOT_ATAGS, so
++ * keep a copy.  Its tags other than core/mem/cmdline/initrd (the MSM
++ * partition table, board and SMI info...) are passed on to the next
++ * kernel; the old trout kernels need them, mainline ones boot from the
++ * DT and ignore ATAGs.
++ */
++#define HBOOT_TAGS_MAX	8192
++static u32 hboot_tags[HBOOT_TAGS_MAX / 4];
++
++static void dream_save_hboot_tags(void)
++{
++	struct tag *t = (struct tag *)HBOOT_ATAGS;
++	u8 *out = (u8 *)hboot_tags;
++	size_t used = 0, len;
++	int n;
++
++	if (t->hdr.tag != ATAG_CORE)
++		return;
++
++	for (n = 0; t->hdr.size && n < 64; n++, t = tag_next(t)) {
++		switch (t->hdr.tag) {
++		case ATAG_CMDLINE:
++			/* HBOOT's command line (board_trout.*, androidboot.*) */
++			env_set("hboot_bootargs", t->u.cmdline.cmdline);
++			env_set("bootargs", t->u.cmdline.cmdline);
++			continue;
++		case ATAG_CORE:
++		case ATAG_MEM:
++		case ATAG_INITRD:
++		case ATAG_INITRD2:
++			continue;
++		}
++		len = t->hdr.size * 4;
++		if (used + len + 8 > sizeof(hboot_tags))
++			break;
++		memcpy(out + used, t, len);
++		used += len;
++	}
++	memset(out + used, 0, 8);	/* ATAG_NONE */
++}
++
++void setup_board_tags(struct tag **in_params)
++{
++	struct tag *src = (struct tag *)hboot_tags;
++	struct tag *dst = *in_params;
++
++	for (; src->hdr.size; src = tag_next(src)) {
++		memcpy(dst, src, src->hdr.size * 4);
++		dst = tag_next(dst);
++	}
++	*in_params = dst;
++}
++
++int dreamkeys_register(void);
++
++int board_late_init(void)
++{
++	dream_save_hboot_tags();
++	if (sdc2_failed) {
++		/* the modem was not ready at board_init: power the slot now */
++		sdc2_failed = 0;
++		sdc2_len = 0;
++		dream_sdc2_power();
++		if (sdc2_failed)
++			printf("sdc2: power-up failed: %s\n", sdc2_log);
++		run_command("mmc rescan", 0);
++	}
++	env_set("sdc2_log", sdc2_log);
++
++	/*
++	 * The phone's keys and panel join the serial console.  Serial input
++	 * only when UART3 is really in use: with no cable its RX line floats
++	 * on the ExtUSB connector and the noise reads as keystrokes, which
++	 * cancels autoboot and drives bootmenu.  HBOOT says disable_uart3=0
++	 * when it is on (the emulator does); serial_input=1 forces it.
++	 */
++	if (!dreamkeys_register()) {
++		const char *hb = env_get("hboot_bootargs");
++		bool ser = env_get_yesno("serial_input") == 1 ||
++			   (hb && strstr(hb, "board_trout.disable_uart3=0"));
++
++		env_set("stdin", ser ? "serial,dreamkeys" : "dreamkeys");
++	}
++	if (IS_ENABLED(CONFIG_VIDEO)) {
++		env_set("stdout", "serial,vidconsole");
++		env_set("stderr", "serial,vidconsole");
++	}
++
++	return 0;
++}
++
++static void dream_restart(u32 reason)
++{
++	proc_comm(PCOM_RESET_CHIP, &reason, NULL);
++	mdelay(1000);
++}
++
++void reset_cpu(void)
++{
++	dream_restart(RESTART_REASON_NORMAL);
++	hang();
++}
++
++static int do_reboot_reason(struct cmd_tbl *cmdtp, int flag, int argc,
++			    char *const argv[])
++{
++	u32 reason = RESTART_REASON_NORMAL;
++
++	if (argc > 1 && !strcmp(argv[1], "bootloader"))
++		reason = RESTART_REASON_BOOTLOADER;
++	else if (argc > 1 && !strcmp(argv[1], "recovery"))
++		reason = RESTART_REASON_RECOVERY;
++	else if (argc > 1)
++		return CMD_RET_USAGE;
++
++	dream_restart(reason);
++	return CMD_RET_FAILURE;
++}
++
++U_BOOT_CMD(reboot, 2, 0, do_reboot_reason,
++	   "restart the phone through the modem",
++	   "[bootloader|recovery] - restart into HBOOT's fastboot, recovery,\n"
++	   "    or a normal boot");
++
++int do_poweroff(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[])
++{
++	proc_comm(PCOM_POWER_DOWN, NULL, NULL);
++	mdelay(1000);
++	return CMD_RET_FAILURE;
++}
+diff --git a/board/htc/dream/keys.c b/board/htc/dream/keys.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..047cf9ba3939ad35c6f4e97ceaa233f100b52d90
+--- /dev/null
++++ b/board/htc/dream/keys.c
+@@ -0,0 +1,315 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * "dreamkeys": the HTC Dream's navigation keys as a polled stdio input,
++ * for bootmenu and the shell without a serial cable.
++ *
++ *   volume up / trackball up       ESC [ A (up)
++ *   volume down / trackball down   ESC [ B (down), one per detent
++ *   trackball press / Enter / Power   CR
++ *   Back                           ESC (leaves bootmenu for the shell)
++ *
++ * Wiring from the mainline DT: the QWERTY matrix (rows in, pulled up;
++ * columns driven low one at a time), the trackball's toggling lines on
++ * MSM GPIOs, its press and JOG_EN on the CPLD, Power on GPIO 20.
++ */
++
++#include <cyclic.h>
++#include <stdio_dev.h>
++#include <time.h>
++#include <asm/io.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/string.h>
++#include "proc_comm.h"
++
++#define GPIO1_BASE	0xa9200800
++#define GPIO2_BASE	0xa9300c00
++#define CPLD_BASE	0x98000000
++
++struct gpio_bank {
++	u8 block, first, last;
++	u16 out, oe, in;
++};
++
++/* gpio-msm7201a.c's bank table, without the interrupt registers */
++static const struct gpio_bank banks[] = {
++	{ 0,   0,  15, 0x00, 0x10, 0x34 },
++	{ 1,  16,  42, 0x00, 0x08, 0x20 },
++	{ 0,  43,  67, 0x04, 0x14, 0x38 },
++	{ 0,  68,  94, 0x08, 0x18, 0x3c },
++	{ 0,  95, 106, 0x0c, 0x1c, 0x40 },
++	{ 0, 107, 121, 0x50, 0x54, 0x44 },
++};
++
++static unsigned long gpio_reg(unsigned int gpio, int which, u32 *bit)
++{
++	const struct gpio_bank *b = banks;
++
++	while (gpio > b->last)
++		b++;
++	*bit = BIT(gpio - b->first);
++
++	return (b->block ? GPIO2_BASE : GPIO1_BASE) +
++	       (which == 0 ? b->out : which == 1 ? b->oe : b->in);
++}
++
++static int gpio_in(unsigned int gpio)
++{
++	u32 bit;
++
++	return !!(readl(gpio_reg(gpio, 2, &bit)) & bit);
++}
++
++static void gpio_rmw(unsigned int gpio, int which, int set)
++{
++	u32 bit;
++	unsigned long r = gpio_reg(gpio, which, &bit);
++
++	writel(set ? readl(r) | bit : readl(r) & ~bit, r);
++}
++
++/* a column active (driven low) or released (input) */
++static void col_drive(unsigned int gpio, bool active)
++{
++	if (active) {
++		gpio_rmw(gpio, 0, 0);
++		gpio_rmw(gpio, 1, 1);
++	} else {
++		gpio_rmw(gpio, 1, 0);
++	}
++}
++
++/* matrix keys used here: { row gpio, column gpio } */
++enum { K_BACK, K_VOLUP, K_VOLDOWN, K_ENTER, K_NKEYS };
++static const u8 matrix[K_NKEYS][2] = {
++	[K_BACK]	= { 42, 35 },	/* row 0, col 0 */
++	[K_VOLUP]	= { 39, 23 },	/* row 3, col 5 */
++	[K_VOLDOWN]	= { 39, 109 },	/* row 3, col 7 */
++	[K_ENTER]	= { 38, 35 },	/* row 4, col 0 */
++};
++static const u8 matrix_cols[] = { 35, 23, 109 };
++
++#define TB_UP_GPIO	94
++#define TB_DOWN_GPIO	90
++#define POWER_GPIO	20
++#define CPLD_INT2	0x08	/* lines 32..39 */
++#define CPLD_TB_PRESS	BIT(0)	/* line 32, low = pressed */
++#define CPLD_MISC3	0x02	/* lines 8..15, write-only */
++#define CPLD_JOG_EN	BIT(5)	/* line 13 */
++#define CPLD_MISC3_DEF	0x04	/* the kernel's default for MISC3 */
++
++#define SCAN_MS		20	/* also the debounce time */
++#define TB_EDGES	4	/* Gray-code edges per cursor key: one detent */
++
++static char queue[16];
++static int q_head, q_tail;
++static ulong last_scan;
++static u32 pressed;		/* debounced: bit per key below */
++static int tb_pos, tb_count;
++
++enum { B_BACK, B_VOLUP, B_VOLDOWN, B_ENTER, B_POWER, B_TBPRESS };
++
++static bool tb_ok = true;
++
++static void put_src(const char *src, const char *s);
++#define put(s) put_src(__func__, s)
++
++static void put_src(const char *src, const char *s)
++{
++
++	while (*s) {
++		int next = (q_tail + 1) % sizeof(queue);
++
++		if (next == q_head)
++			return;
++		queue[q_tail] = *s++;
++		q_tail = next;
++	}
++}
++
++static u32 read_keys(void)
++{
++	u32 now = 0;
++	int c, k;
++
++	for (c = 0; c < ARRAY_SIZE(matrix_cols); c++) {
++		col_drive(matrix_cols[c], true);
++		udelay(40);	/* col-scan-delay-us */
++		for (k = 0; k < K_NKEYS; k++)
++			if (matrix[k][1] == matrix_cols[c] &&
++			    !gpio_in(matrix[k][0]))
++				now |= BIT(k);
++		col_drive(matrix_cols[c], false);
++	}
++	if (!gpio_in(POWER_GPIO))
++		now |= BIT(B_POWER);
++	if (!(readb(CPLD_BASE + CPLD_INT2) & CPLD_TB_PRESS))
++		now |= BIT(B_TBPRESS);
++
++	return now;
++}
++
++/*
++ * The ball's vertical axis is a 2-bit Gray code on GPIO 94 (bit 0) and
++ * GPIO 90 (bit 1): each edge is a quarter step, 00 -> 01 -> 11 -> 10 going
++ * down.  That is how the stock kernel decodes it (its trout-nav axis map,
++ * as dreamyemu modelled it); one detent is four edges.
++ */
++static const s8 gray_pos[4] = { 0, 1, 3, 2 };
++
++static int tb_read(void)
++{
++	return gray_pos[gpio_in(TB_UP_GPIO) | gpio_in(TB_DOWN_GPIO) << 1];
++}
++
++static void trackball(void)
++{
++	if (!tb_ok)
++		return;
++	int pos = tb_read();
++	int d = (pos - tb_pos) & 3;
++
++	if (d == 1)
++		tb_count++;
++	else if (d == 3)
++		tb_count--;
++	/* d == 2: an edge was missed; the direction is unknown, skip it */
++	tb_pos = pos;
++
++	if (tb_count >= TB_EDGES) {
++		put("\e[B");
++		tb_count = 0;
++	} else if (tb_count <= -TB_EDGES) {
++		put("\e[A");
++		tb_count = 0;
++	}
++}
++
++/* every schedule(): the ball's edges come faster than bootmenu polls */
++static struct cyclic_info tb_cyclic;
++
++static void tb_cyclic_fn(struct cyclic_info *c)
++{
++	trackball();
++}
++
++#define DEBOUNCE	3	/* scans a key must read the same */
++#define BACK_HOLD_MS	1000	/* Back must be held this long to send ESC */
++
++static u32 raw_last;
++static int raw_same;
++static ulong back_since;
++static bool back_sent;
++
++static void scan(void)
++{
++	u32 now, down;
++
++	trackball();
++	if (get_timer(last_scan) < SCAN_MS)
++		return;
++	last_scan = get_timer(0);
++
++	now = read_keys();
++	if (now != raw_last) {
++		raw_last = now;
++		raw_same = 0;
++	}
++	if (raw_same < DEBOUNCE) {
++		raw_same++;
++		return;
++	}
++
++	down = now & ~pressed;		/* new presses only */
++	pressed = now;
++
++	/* the volume-down column ghosts in the emulator: up wins */
++	if (down & BIT(B_VOLUP))
++		put("\e[A");
++	else if (down & BIT(B_VOLDOWN))
++		put("\e[B");
++	if (down & (BIT(B_ENTER) | BIT(B_POWER) | BIT(B_TBPRESS)))
++		put("\r");
++
++	/* Back leaves bootmenu for the shell: only on a deliberate hold */
++	if (down & BIT(B_BACK)) {
++		back_since = get_timer(0);
++		back_sent = false;
++	}
++	if ((pressed & BIT(B_BACK)) && !back_sent &&
++	    get_timer(back_since) >= BACK_HOLD_MS) {
++		put("\e");
++		back_sent = true;
++	}
++}
++
++static int dreamkeys_tstc(struct stdio_dev *dev)
++{
++	scan();
++
++	return q_head != q_tail;
++}
++
++static int dreamkeys_getc(struct stdio_dev *dev)
++{
++	char c;
++
++	while (!dreamkeys_tstc(dev))
++		;
++	c = queue[q_head];
++	q_head = (q_head + 1) % sizeof(queue);
++
++	return c;
++}
++
++static int dreamkeys_start(struct stdio_dev *dev)
++{
++	int c;
++
++	/* columns released, the trackball powered */
++	for (c = 0; c < ARRAY_SIZE(matrix_cols); c++)
++		col_drive(matrix_cols[c], false);
++	writeb(CPLD_MISC3_DEF | CPLD_JOG_EN, CPLD_BASE + CPLD_MISC3);
++
++	/* an untouched ball must hold still: a chattering one is ignored */
++	{
++		ulong t0 = get_timer(0);
++		int flips = 0, p0 = tb_read(), p;
++
++		while (get_timer(t0) < 200) {
++			p = tb_read();
++			if (p != p0)
++				flips++;
++			p0 = p;
++		}
++		tb_ok = flips <= 4;
++		if (!tb_ok)
++			printf("dreamkeys: trackball noisy (%d flips), disabled\n",
++			       flips);
++	}
++	tb_pos = tb_read();
++	tb_count = 0;
++	cyclic_register(&tb_cyclic, tb_cyclic_fn, 0, "dreamkeys-trackball");
++	/* keys held at power-on (HBOOT's combos) are not presses */
++	pressed = read_keys();
++	raw_last = pressed;
++	raw_same = DEBOUNCE;
++	back_sent = true;	/* a Back held from power-on never sends ESC */
++	last_scan = get_timer(0);
++
++	return 0;
++}
++
++int dreamkeys_register(void)
++{
++	struct stdio_dev dev;
++
++	memset(&dev, 0, sizeof(dev));
++	strcpy(dev.name, "dreamkeys");
++	dev.flags = DEV_FLAGS_INPUT;
++	dev.start = dreamkeys_start;
++	dev.tstc = dreamkeys_tstc;
++	dev.getc = dreamkeys_getc;
++
++	return stdio_register(&dev);
++}
+diff --git a/board/htc/dream/proc_comm.c b/board/htc/dream/proc_comm.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..4e8124ad05a774cb767e154a24158282e03c6c61
+--- /dev/null
++++ b/board/htc/dream/proc_comm.c
+@@ -0,0 +1,85 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * MSM7x01 proc_comm, polled.
++ *
++ * Protocol from the Android msm kernels (arch/arm/mach-msm/proc_comm.c,
++ * Copyright (C) 2007-2008 Google, Inc.) by way of the mainline port's
++ * drivers/soc/qcom/msm_proc_comm.c.
++ */
++
++#include <time.h>
++#include <asm/io.h>
++#include <linux/errno.h>
++#include <time.h>
++#include <asm/global_data.h>
++#include "proc_comm.h"
++
++DECLARE_GLOBAL_DATA_PTR;
++
++#define PCOM_BASE		0x01f00000
++#define PCOM_DOORBELL		0xc0100418
++
++#define APP_COMMAND		(PCOM_BASE + 0x00)
++#define APP_STATUS		(PCOM_BASE + 0x04)
++#define APP_DATA1		(PCOM_BASE + 0x08)
++#define APP_DATA2		(PCOM_BASE + 0x0c)
++#define MDM_STATUS		(PCOM_BASE + 0x14)
++
++#define PCOM_CMD_IDLE		0
++#define PCOM_CMD_DONE		1
++#define PCOM_READY		1
++#define PCOM_CMD_FAIL		4
++
++/*
++ * Before the timer is up (board_init_f) get_timer() is not usable, so
++ * count iterations: a million readl()s is well over the 2 s the kernel
++ * allows.
++ */
++static int pcom_wait(unsigned long reg, u32 want)
++{
++	unsigned int n;
++	ulong start;
++
++	if (gd->flags & GD_FLG_RELOC) {
++		/* the modem can take a while right after HBOOT: 2 s, timed */
++		start = get_timer(0);
++		while (get_timer(start) < 2000)
++			if (readl(reg) == want)
++				return 0;
++		return -ETIMEDOUT;
++	}
++	for (n = 0; n < 30000000; n++)
++		if (readl(reg) == want)
++			return 0;
++	return -ETIMEDOUT;
++}
++
++int proc_comm(u32 cmd, u32 *data1, u32 *data2)
++{
++	int ret;
++
++	ret = pcom_wait(MDM_STATUS, PCOM_READY);
++	if (ret)
++		return ret;
++
++	writel(cmd, APP_COMMAND);
++	writel(data1 ? *data1 : 0, APP_DATA1);
++	writel(data2 ? *data2 : 0, APP_DATA2);
++	writel(1, PCOM_DOORBELL);
++
++	ret = pcom_wait(APP_COMMAND, PCOM_CMD_DONE);
++	if (ret)
++		return ret;
++
++	if (readl(APP_STATUS) == PCOM_CMD_FAIL) {
++		ret = -EIO;
++	} else {
++		if (data1)
++			*data1 = readl(APP_DATA1);
++		if (data2)
++			*data2 = readl(APP_DATA2);
++	}
++	writel(PCOM_CMD_IDLE, APP_COMMAND);
++
++	return ret;
++}
+diff --git a/board/htc/dream/proc_comm.h b/board/htc/dream/proc_comm.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..feaabf36289a59627154d69b3d3895217dd9ed8a
+--- /dev/null
++++ b/board/htc/dream/proc_comm.h
+@@ -0,0 +1,42 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * MSM7x01 proc_comm: a mailbox in SMEM through which the modem (AMSS)
++ * switches clocks, rails and pins for the applications processor.
++ */
++#ifndef __DREAM_PROC_COMM_H
++#define __DREAM_PROC_COMM_H
++
++#include <linux/types.h>
++
++#define PCOM_RESET_CHIP			3
++#define PCOM_POWER_DOWN			10
++#define PCOM_CLKCTL_RPC_ENABLE		20
++#define PCOM_CLKCTL_RPC_DISABLE		21
++#define PCOM_CLKCTL_RPC_SET_RATE	24
++#define PCOM_VREG_SWITCH		30
++#define PCOM_VREG_SET_LEVEL		31
++#define PCOM_RPC_GPIO_TLMM_CONFIG_EX	37
++
++#define PCOM_SDC2_CLK			21
++#define PCOM_SDC2_PCLK			22
++
++#define PCOM_VREG_GP6			23
++
++/* PCOM_RPC_GPIO_TLMM_CONFIG_EX word */
++#define TLMM_CFG(gpio, func, out, pull, drv_ma)			\
++	(((func) & 0xf) | (((gpio) & 0x3ff) << 4) |		\
++	 ((out) ? BIT(14) : 0) | (((pull) & 3) << 15) |		\
++	 ((((drv_ma) / 2 - 1) & 0xf) << 17))
++#define TLMM_PULL_NONE		0
++#define TLMM_PULL_DOWN		1
++#define TLMM_PULL_KEEPER	2
++#define TLMM_PULL_UP		3
++
++/* restart reasons HBOOT reads after PCOM_RESET_CHIP */
++#define RESTART_REASON_BOOTLOADER	0x77665500
++#define RESTART_REASON_NORMAL		0x77665501
++#define RESTART_REASON_RECOVERY		0x77665502
++
++int proc_comm(u32 cmd, u32 *data1, u32 *data2);
++
++#endif
+diff --git a/configs/htc_dream_defconfig b/configs/htc_dream_defconfig
+new file mode 100644
+index 0000000000000000000000000000000000000000..341949e6cc75b4aca3c7a41e472297767b675193
+--- /dev/null
++++ b/configs/htc_dream_defconfig
+@@ -0,0 +1,69 @@
++CONFIG_ARM=y
++CONFIG_TARGET_HTC_DREAM=y
++CONFIG_TEXT_BASE=0x10008000
++CONFIG_SYS_MALLOC_LEN=0x800000
++CONFIG_SYS_MALLOC_F_LEN=0x4000
++CONFIG_NR_DRAM_BANKS=1
++CONFIG_HAS_CUSTOM_SYS_INIT_SP_ADDR=y
++CONFIG_CUSTOM_SYS_INIT_SP_ADDR=0x10400000
++CONFIG_DEFAULT_DEVICE_TREE="msm7201a-htc-dream"
++CONFIG_SYS_LOAD_ADDR=0x10800000
++CONFIG_ENV_SIZE=0x4000
++CONFIG_ENV_IS_IN_FAT=y
++CONFIG_ENV_FAT_INTERFACE="mmc"
++CONFIG_ENV_FAT_DEVICE_AND_PART="0:1"
++CONFIG_ENV_FAT_FILE="uboot-dream.env"
++CONFIG_SYS_PROMPT="dream# "
++CONFIG_BOOTDELAY=-2
++CONFIG_USE_BOOTARGS=y
++CONFIG_BOOTARGS="console=ttyMSM2,115200n8 console=tty0"
++CONFIG_BOOTSTD_DEFAULTS=y
++CONFIG_BOOTSTD_FULL=y
++CONFIG_BOARD_LATE_INIT=y
++CONFIG_ANDROID_BOOT_IMAGE=y
++CONFIG_HUSH_PARSER=y
++CONFIG_CMD_BOOTZ=y
++CONFIG_CMD_BOOTMENU=y
++CONFIG_CMD_ABOOTIMG=y
++CONFIG_CMD_POWEROFF=y
++CONFIG_CMD_MMC=y
++CONFIG_CMD_PART=y
++CONFIG_CMD_FS_GENERIC=y
++CONFIG_CMD_EXT4=y
++CONFIG_CMD_FAT=y
++CONFIG_CMD_MEMINFO=y
++CONFIG_CMD_TIME=y
++CONFIG_CMD_TIMER=y
++CONFIG_DOS_PARTITION=y
++CONFIG_EFI_PARTITION=y
++CONFIG_FS_EXT4=y
++CONFIG_FS_FAT=y
++CONFIG_FAT_WRITE=y
++CONFIG_TIMER=y
++CONFIG_MSM7201A_TIMER=y
++CONFIG_DM_MMC=y
++CONFIG_MMC_MSM7X01_SDCC=y
++CONFIG_MSM_LEGACY_SERIAL=y
++CONFIG_OF_LIBFDT=y
++# CONFIG_EFI_LOADER is not set
++# CONFIG_NET is not set
++# CONFIG_DISPLAY_CPUINFO is not set
++CONFIG_SUPPORT_PASSING_ATAGS=y
++CONFIG_SETUP_MEMORY_TAGS=y
++CONFIG_CMDLINE_TAG=y
++CONFIG_INITRD_TAG=y
++CONFIG_STATIC_MACH_TYPE=y
++CONFIG_MACH_TYPE=1440
++CONFIG_USE_BOOTCOMMAND=y
++CONFIG_BOOTCOMMAND="bootsel"
++CONFIG_VIDEO=y
++CONFIG_VIDEO_MSM7201A_MDP=y
++CONFIG_CONSOLE_MUX=y
++CONFIG_SYS_CONSOLE_IS_IN_ENV=y
++# CONFIG_VIDEO_LOGO is not set
++# CONFIG_VIDEO_BPP8 is not set
++# CONFIG_VIDEO_BPP32 is not set
++CONFIG_VIDEO_ANSI=y
++CONFIG_SYS_WHITE_ON_BLACK=y
++CONFIG_CYCLIC=y
++CONFIG_VIDEO_DAMAGE=y
+diff --git a/drivers/mmc/Kconfig b/drivers/mmc/Kconfig
+index b3731dfe4a1cee82c81cabce5850f4a99a2b7b2d..c9ee48dd6985a59d6791c1b5d053012c53c53540 100644
+--- a/drivers/mmc/Kconfig
++++ b/drivers/mmc/Kconfig
+@@ -105,6 +105,14 @@ config ARM_PL180_MMCI
+ 	  If you have an ARM(R) platform with a Multimedia Card slot,
+ 	  say Y here.
+ 
++config MMC_MSM7X01_SDCC
++	bool "Qualcomm MSM7x01 SDCC (PIO)"
++	depends on DM_MMC
++	help
++	  The SD controller of the MSM7x01 family (a PL180 derivative with
++	  Qualcomm changes), driven by PIO.  Card clock and power come from
++	  board code (proc_comm on the HTC Dream).
++
+ config MMC_QUIRKS
+ 	bool "Enable quirks"
+ 	default y
+diff --git a/drivers/mmc/Makefile b/drivers/mmc/Makefile
+index 5130b46f29c0e1ecc38dace37a328a7a31fed30b..651f1af264903efaa8fd517b11870d7767c5ff91 100644
+--- a/drivers/mmc/Makefile
++++ b/drivers/mmc/Makefile
+@@ -24,6 +24,7 @@ ifdef CONFIG_XPL_BUILD
+ obj-$(CONFIG_SPL_MMC_BOOT) += fsl_esdhc_spl.o
+ endif
+ 
++obj-$(CONFIG_MMC_MSM7X01_SDCC) += msm7x01_sdcc.o
+ obj-$(CONFIG_ARM_PL180_MMCI) += arm_pl180_mmci.o
+ obj-$(CONFIG_MMC_DAVINCI)		+= davinci_mmc.o
+ obj-$(CONFIG_MMC_DW)			+= dw_mmc.o
+diff --git a/drivers/mmc/msm7x01_sdcc.c b/drivers/mmc/msm7x01_sdcc.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..df4e305f2b48234c53988c479643c75c063abbdd
+--- /dev/null
++++ b/drivers/mmc/msm7x01_sdcc.c
+@@ -0,0 +1,319 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Qualcomm MSM7x01 SDCC, PIO only.
++ *
++ * A PL180 with Qualcomm changes: a DATCMD bit in the command register,
++ * the bus width and feedback clock in the clock register (bits 11 and
++ * 15, as the SHR msm_sdcc driver writes them), the block size itself (not
++ * its log2) in DATACTRL, and a card clock that the modem sets.  Register
++ * use follows the mainline port's "qcom msm7x01" mmci variant.
++ */
++
++#include <dm.h>
++#include <log.h>
++#include <mmc.h>
++#include <time.h>
++#include <asm/io.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/errno.h>
++
++#define SDCC_POWER		0x00
++#define  PWR_UP			0x02
++#define  PWR_ON			0x03
++#define SDCC_CLOCK		0x04
++#define  CLK_ENABLE		BIT(8)
++#define  CLK_WIDEBUS_4		BIT(11)
++#define  CLK_FLOWENA		BIT(12)
++#define  CLK_SELECT_IN		BIT(15)
++#define SDCC_ARGUMENT		0x08
++#define SDCC_COMMAND		0x0c
++#define  CMD_RESPONSE		BIT(6)
++#define  CMD_LONGRSP		BIT(7)
++#define  CMD_ENABLE		BIT(10)
++#define  CMD_DATCMD		BIT(12)
++#define SDCC_RESPCMD		0x10
++#define SDCC_RESPONSE0		0x14
++#define SDCC_DATATIMER		0x24
++#define SDCC_DATALENGTH		0x28
++#define SDCC_DATACTRL		0x2c
++#define  DC_ENABLE		BIT(0)
++#define  DC_READ		BIT(1)
++#define SDCC_STATUS		0x34
++#define  ST_CMDCRCFAIL		BIT(0)
++#define  ST_DATACRCFAIL		BIT(1)
++#define  ST_CMDTIMEOUT		BIT(2)
++#define  ST_DATATIMEOUT		BIT(3)
++#define  ST_TXUNDERRUN		BIT(4)
++#define  ST_RXOVERRUN		BIT(5)
++#define  ST_CMDRESPEND		BIT(6)
++#define  ST_CMDSENT		BIT(7)
++#define  ST_DATAEND		BIT(8)
++#define  ST_STARTBITERR		BIT(9)
++#define  ST_TXFIFOHALFEMPTY	BIT(14)
++#define  ST_RXFIFOHALFFULL	BIT(15)
++#define  ST_TXFIFOFULL		BIT(16)
++#define  ST_RXDATAAVLBL		BIT(21)
++#define SDCC_CLEAR		0x38
++#define  CLEAR_ALL		0x07c007ff
++#define SDCC_MASK0		0x3c
++#define SDCC_MASK1		0x40
++#define SDCC_FIFO		0x80
++
++#define ST_DATA_ERR	(ST_DATACRCFAIL | ST_DATATIMEOUT | ST_TXUNDERRUN | \
++			 ST_RXOVERRUN | ST_STARTBITERR)
++
++#define CMD_TIMEOUT_MS	100
++#define DATA_TIMEOUT_MS	2000
++
++struct msm_sdcc_plat {
++	struct mmc_config cfg;
++	struct mmc mmc;
++};
++
++struct msm_sdcc_priv {
++	void __iomem *base;
++	u32 clkreg;
++};
++
++/*
++ * A register write reaches the card-clock domain three MCLK cycles
++ * later; one issued before that can be lost (msm_sdcc.c's
++ * msmsdcc_delay).  At the 400 kHz identification clock that is 7.5 us.
++ */
++static void sdcc_wr(struct msm_sdcc_priv *priv, u32 val, unsigned int reg)
++{
++	writel(val, priv->base + reg);
++	udelay(10);
++}
++
++/* board code: have the modem set the card clock; 0 or -errno */
++int __weak msm_sdcc_set_clock(unsigned long base, unsigned int hz)
++{
++	return -ENOSYS;
++}
++
++static int sdcc_wait_cmd(struct msm_sdcc_priv *priv, struct mmc_cmd *cmd)
++{
++	u32 want = (cmd->resp_type & MMC_RSP_PRESENT) ? ST_CMDRESPEND
++						       : ST_CMDSENT;
++	ulong start = get_timer(0);
++	u32 st;
++
++	for (;;) {
++		st = readl(priv->base + SDCC_STATUS);
++		if (st & (want | ST_CMDTIMEOUT | ST_CMDCRCFAIL))
++			break;
++		if (get_timer(start) > CMD_TIMEOUT_MS)
++			return -ETIMEDOUT;
++	}
++	sdcc_wr(priv, want | ST_CMDTIMEOUT | ST_CMDCRCFAIL, SDCC_CLEAR);
++
++	if (st & ST_CMDTIMEOUT)
++		return -ETIMEDOUT;
++	/* R3 (OCR) has no valid CRC */
++	if ((st & ST_CMDCRCFAIL) && (cmd->resp_type & MMC_RSP_CRC))
++		return -EILSEQ;
++
++	if (cmd->resp_type & MMC_RSP_136) {
++		cmd->response[0] = readl(priv->base + SDCC_RESPONSE0);
++		cmd->response[1] = readl(priv->base + SDCC_RESPONSE0 + 4);
++		cmd->response[2] = readl(priv->base + SDCC_RESPONSE0 + 8);
++		cmd->response[3] = readl(priv->base + SDCC_RESPONSE0 + 12);
++	} else if (cmd->resp_type & MMC_RSP_PRESENT) {
++		cmd->response[0] = readl(priv->base + SDCC_RESPONSE0);
++	}
++
++	return 0;
++}
++
++static int sdcc_pio(struct msm_sdcc_priv *priv, struct mmc_data *data)
++{
++	u32 len = data->blocks * data->blocksize;
++	bool rd = data->flags & MMC_DATA_READ;
++	u32 *rbuf = (u32 *)data->dest;
++	const u32 *wbuf = (const u32 *)data->src;
++	unsigned int n, idle = 0;
++	ulong start = 0;
++	u32 st;
++
++	while (len) {
++		st = readl(priv->base + SDCC_STATUS);
++		if (st & ST_DATA_ERR)
++			goto err;
++		if (rd && (st & ST_RXDATAAVLBL)) {
++			/* half full: 8 words are there for the taking */
++			n = (st & ST_RXFIFOHALFFULL) && len >= 32 ? 8 : 1;
++			while (n--) {
++				*rbuf++ = readl(priv->base + SDCC_FIFO);
++				len -= min_t(u32, len, 4);
++			}
++			idle = 0;
++		} else if (!rd && !(st & ST_TXFIFOFULL)) {
++			n = (st & ST_TXFIFOHALFEMPTY) && len >= 32 ? 8 : 1;
++			while (n--) {
++				writel(*wbuf++, priv->base + SDCC_FIFO);
++				len -= min_t(u32, len, 4);
++			}
++			idle = 0;
++		} else if (!idle++) {
++			/* the FIFO stalled: time the stall from here */
++			start = get_timer(0);
++		} else if (!(idle % 4096) &&
++			   get_timer(start) > DATA_TIMEOUT_MS) {
++			/* get_timer() is a 64-bit division: not every poll */
++			return -ETIMEDOUT;
++		}
++	}
++
++	start = get_timer(0);
++	for (;;) {
++		st = readl(priv->base + SDCC_STATUS);
++		if (st & ST_DATA_ERR)
++			goto err;
++		if (st & ST_DATAEND)
++			break;
++		if (get_timer(start) > DATA_TIMEOUT_MS)
++			return -ETIMEDOUT;
++	}
++	sdcc_wr(priv, CLEAR_ALL, SDCC_CLEAR);
++	return 0;
++
++err:
++	sdcc_wr(priv, CLEAR_ALL, SDCC_CLEAR);
++	debug("sdcc: data error, status %#x\n", st);
++	return (st & ST_DATATIMEOUT) ? -ETIMEDOUT : -EILSEQ;
++}
++
++static int msm_sdcc_send_cmd(struct udevice *dev, struct mmc_cmd *cmd,
++			     struct mmc_data *data)
++{
++	struct msm_sdcc_priv *priv = dev_get_priv(dev);
++	u32 c = cmd->cmdidx | CMD_ENABLE;
++	int ret;
++
++	sdcc_wr(priv, CLEAR_ALL, SDCC_CLEAR);
++
++	if (cmd->resp_type & MMC_RSP_PRESENT)
++		c |= CMD_RESPONSE;
++	if (cmd->resp_type & MMC_RSP_136)
++		c |= CMD_LONGRSP;
++
++	if (data) {
++		u32 dc = DC_ENABLE | (data->blocksize << 4);
++
++		if (data->flags & MMC_DATA_READ)
++			dc |= DC_READ;
++		sdcc_wr(priv, 0xffffffff, SDCC_DATATIMER);
++		sdcc_wr(priv, data->blocks * data->blocksize, SDCC_DATALENGTH);
++		sdcc_wr(priv, dc, SDCC_DATACTRL);
++		c |= CMD_DATCMD;
++	}
++
++	sdcc_wr(priv, cmd->cmdarg, SDCC_ARGUMENT);
++	sdcc_wr(priv, c, SDCC_COMMAND);
++
++	ret = sdcc_wait_cmd(priv, cmd);
++	if (!ret && data)
++		ret = sdcc_pio(priv, data);
++	if (ret && data)
++		sdcc_wr(priv, 0, SDCC_DATACTRL);
++
++	return ret;
++}
++
++static int msm_sdcc_set_ios(struct udevice *dev)
++{
++	struct msm_sdcc_plat *plat = dev_get_plat(dev);
++	struct msm_sdcc_priv *priv = dev_get_priv(dev);
++	struct mmc *mmc = &plat->mmc;
++	u32 clk = CLK_FLOWENA | CLK_SELECT_IN;
++
++	if (mmc->clock) {
++		if (!msm_sdcc_set_clock((unsigned long)priv->base, mmc->clock))
++			debug("sdcc: card clock %u Hz\n", mmc->clock);
++		clk |= CLK_ENABLE;
++	}
++	if (mmc->bus_width == 4)
++		clk |= CLK_WIDEBUS_4;
++
++	if (clk != priv->clkreg) {
++		sdcc_wr(priv, clk, SDCC_CLOCK);
++		priv->clkreg = clk;
++		udelay(10);
++	}
++
++	return 0;
++}
++
++static int msm_sdcc_get_cd(struct udevice *dev)
++{
++	/* card detect is on the CPLD; assume a card */
++	return 1;
++}
++
++static const struct dm_mmc_ops msm_sdcc_ops = {
++	.send_cmd = msm_sdcc_send_cmd,
++	.set_ios = msm_sdcc_set_ios,
++	.get_cd = msm_sdcc_get_cd,
++};
++
++static int msm_sdcc_probe(struct udevice *dev)
++{
++	struct mmc_uclass_priv *upriv = dev_get_uclass_priv(dev);
++	struct msm_sdcc_plat *plat = dev_get_plat(dev);
++	struct msm_sdcc_priv *priv = dev_get_priv(dev);
++	struct mmc_config *cfg = &plat->cfg;
++	int ret;
++
++	priv->base = dev_read_addr_ptr(dev);
++	if (!priv->base)
++		return -EINVAL;
++
++	cfg->name = dev->name;
++	cfg->voltages = MMC_VDD_27_28 | MMC_VDD_28_29 | MMC_VDD_29_30;
++	cfg->host_caps = MMC_MODE_HS | MMC_MODE_HS_52MHz;
++	cfg->f_min = 400000;
++	cfg->f_max = 25000000;
++	cfg->b_max = 256;
++	ret = mmc_of_parse(dev, cfg);
++	if (ret)
++		return ret;
++
++	sdcc_wr(priv, 0, SDCC_MASK0);
++	sdcc_wr(priv, 0, SDCC_MASK1);
++	sdcc_wr(priv, CLEAR_ALL, SDCC_CLEAR);
++	sdcc_wr(priv, 0, SDCC_DATACTRL);
++	sdcc_wr(priv, PWR_UP, SDCC_POWER);
++	mdelay(1);
++	sdcc_wr(priv, PWR_ON, SDCC_POWER);
++	mdelay(1);
++
++	upriv->mmc = &plat->mmc;
++	upriv->mmc->dev = dev;
++
++	return 0;
++}
++
++static int msm_sdcc_bind(struct udevice *dev)
++{
++	struct msm_sdcc_plat *plat = dev_get_plat(dev);
++
++	return mmc_bind(dev, &plat->mmc, &plat->cfg);
++}
++
++static const struct udevice_id msm_sdcc_ids[] = {
++	{ .compatible = "qcom,msm7x01-sdcc" },
++	{ }
++};
++
++U_BOOT_DRIVER(msm7x01_sdcc) = {
++	.name = "msm7x01_sdcc",
++	.id = UCLASS_MMC,
++	.of_match = msm_sdcc_ids,
++	.ops = &msm_sdcc_ops,
++	.bind = msm_sdcc_bind,
++	.probe = msm_sdcc_probe,
++	.priv_auto = sizeof(struct msm_sdcc_priv),
++	.plat_auto = sizeof(struct msm_sdcc_plat),
++};
+diff --git a/drivers/serial/Kconfig b/drivers/serial/Kconfig
+index bcb0c865437dd35121df3b2868eef2cae58602e7..7023899007b483fce3ceeebff78a6be2641d545e 100644
+--- a/drivers/serial/Kconfig
++++ b/drivers/serial/Kconfig
+@@ -1018,6 +1018,14 @@ config MSM_SERIAL
+ 	  for example APQ8016 and MSM8916.
+ 	  Single baudrate is supported in current implementation (115200).
+ 
++config MSM_LEGACY_SERIAL
++	bool "Qualcomm MSM7x01/QSD8x50 legacy UART"
++	depends on DM_SERIAL
++	help
++	  Support the non-DM UARTs (UART1-3) of the MSM7x01 family, for
++	  example the HTC Dream's UART3 console.  The boot loader is
++	  expected to have set the baud rate.
++
+ config MSM_GENI_SERIAL
+ 	bool "Qualcomm on-chip GENI UART"
+ 	depends on QCOM_GENI
+diff --git a/drivers/serial/Makefile b/drivers/serial/Makefile
+index 44fb2170f9aef7f1c0823a549211a4bd2aeae76d..ebe3f1a40bc780a22e47a5125a393a8a811d77e6 100644
+--- a/drivers/serial/Makefile
++++ b/drivers/serial/Makefile
+@@ -44,6 +44,7 @@ obj-$(CONFIG_PIC32_SERIAL) += serial_pic32.o
+ obj-$(CONFIG_BCM283X_MU_SERIAL) += serial_bcm283x_mu.o
+ obj-$(CONFIG_BCM283X_PL011_SERIAL) += serial_bcm283x_pl011.o
+ obj-$(CONFIG_MSM_SERIAL) += serial_msm.o
++obj-$(CONFIG_MSM_LEGACY_SERIAL) += serial_msm_uart.o
+ obj-$(CONFIG_MSM_GENI_SERIAL) += serial_msm_geni.o
+ obj-$(CONFIG_MXS_AUART_SERIAL) += serial_mxs.o
+ obj-$(CONFIG_MVEBU_A3700_UART) += serial_mvebu_a3700.o
+diff --git a/drivers/serial/serial_msm_uart.c b/drivers/serial/serial_msm_uart.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..8df0738137f07de73b1f1922b04e27beecc98770
+--- /dev/null
++++ b/drivers/serial/serial_msm_uart.c
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Qualcomm MSM7x01 legacy UART (UART1-3), polled.
++ *
++ * Register layout from Linux's msm_serial.c.  The baud rate generator is
++ * left as the boot loader set it (on the HTC Dream, HBOOT: 115200 8N1).
++ */
++
++#include <dm.h>
++#include <serial.h>
++#include <asm/io.h>
++#include <linux/bitops.h>
++#include <linux/errno.h>
++
++#define UART_SR		0x08
++#define  SR_RX_READY	BIT(0)
++#define  SR_TX_READY	BIT(2)
++#define  SR_TX_EMPTY	BIT(3)
++#define UART_TF		0x0c
++#define UART_RF		0x0c
++#define UART_CR		0x10
++#define  CR_RX_EN	BIT(0)
++#define  CR_TX_EN	BIT(2)
++
++struct msm_uart_priv {
++	void __iomem *base;
++};
++
++static int msm_uart_putc(struct udevice *dev, const char ch)
++{
++	struct msm_uart_priv *priv = dev_get_priv(dev);
++
++	if (!(readl(priv->base + UART_SR) & SR_TX_READY))
++		return -EAGAIN;
++	writel(ch, priv->base + UART_TF);
++
++	return 0;
++}
++
++static int msm_uart_getc(struct udevice *dev)
++{
++	struct msm_uart_priv *priv = dev_get_priv(dev);
++
++	if (!(readl(priv->base + UART_SR) & SR_RX_READY))
++		return -EAGAIN;
++
++	return readl(priv->base + UART_RF) & 0xff;
++}
++
++static int msm_uart_pending(struct udevice *dev, bool input)
++{
++	struct msm_uart_priv *priv = dev_get_priv(dev);
++	u32 sr = readl(priv->base + UART_SR);
++
++	if (input)
++		return !!(sr & SR_RX_READY);
++
++	return !(sr & SR_TX_EMPTY);
++}
++
++static int msm_uart_setbrg(struct udevice *dev, int baudrate)
++{
++	return 0;
++}
++
++static int msm_uart_probe(struct udevice *dev)
++{
++	struct msm_uart_priv *priv = dev_get_priv(dev);
++
++	priv->base = dev_read_addr_ptr(dev);
++	if (!priv->base)
++		return -EINVAL;
++
++	/* CR is write-only: setting the enable bits again is harmless */
++	writel(CR_RX_EN | CR_TX_EN, priv->base + UART_CR);
++
++	return 0;
++}
++
++static const struct dm_serial_ops msm_uart_ops = {
++	.putc = msm_uart_putc,
++	.getc = msm_uart_getc,
++	.pending = msm_uart_pending,
++	.setbrg = msm_uart_setbrg,
++};
++
++static const struct udevice_id msm_uart_ids[] = {
++	{ .compatible = "qcom,msm-uart" },
++	{ }
++};
++
++U_BOOT_DRIVER(serial_msm_uart) = {
++	.name = "serial_msm_uart",
++	.id = UCLASS_SERIAL,
++	.of_match = msm_uart_ids,
++	.priv_auto = sizeof(struct msm_uart_priv),
++	.probe = msm_uart_probe,
++	.ops = &msm_uart_ops,
++	.flags = DM_FLAG_PRE_RELOC,
++};
+diff --git a/drivers/timer/Kconfig b/drivers/timer/Kconfig
+index 2b912302053328be243c79923b710342fe3b3b9b..a59fcbbc9089b5318b53db893232ab69c1fe0a76 100644
+--- a/drivers/timer/Kconfig
++++ b/drivers/timer/Kconfig
+@@ -242,6 +242,12 @@ config ROCKCHIP_TIMER
+ 	  Select this to enable support for the timer found on
+ 	  Rockchip devices.
+ 
++config MSM7201A_TIMER
++	bool "Qualcomm MSM7x01 DGT timer"
++	depends on TIMER
++	help
++	  Use the MSM7x01's DGT (the 19.2 MHz TCXO counter) as the timer.
++
+ config SANDBOX_TIMER
+ 	bool "Sandbox timer support"
+ 	depends on SANDBOX && TIMER
+diff --git a/drivers/timer/Makefile b/drivers/timer/Makefile
+index d8b3f2b65d4c538cf5495364f9262b3fd5aeaab9..34d22f68031df031429c9b43858ae9efa8af0007 100644
+--- a/drivers/timer/Makefile
++++ b/drivers/timer/Makefile
+@@ -24,6 +24,7 @@ obj-$(CONFIG_ORION_TIMER)	+= orion-timer.o
+ obj-$(CONFIG_RENESAS_OSTM_TIMER) += ostm_timer.o
+ obj-$(CONFIG_RISCV_TIMER) += riscv_timer.o
+ obj-$(CONFIG_ROCKCHIP_TIMER) += rockchip_timer.o
++obj-$(CONFIG_MSM7201A_TIMER)	+= msm7201a_timer.o
+ obj-$(CONFIG_SANDBOX_TIMER)	+= sandbox_timer.o
+ obj-$(CONFIG_SP804_TIMER)	+= sp804_timer.o
+ obj-$(CONFIG_$(PHASE_)RISCV_ACLINT) += riscv_aclint_timer.o
+diff --git a/drivers/timer/msm7201a_timer.c b/drivers/timer/msm7201a_timer.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e624d9c7e82d52ff646789a02ab3ff00297d223
+--- /dev/null
++++ b/drivers/timer/msm7201a_timer.c
+@@ -0,0 +1,60 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Qualcomm MSM7x01 timer block: GPT (32 kHz) at +0x00, DGT (TCXO) at
++ * +0x10.  U-Boot counts on the DGT, a free-running 32-bit up counter.
++ */
++
++#include <dm.h>
++#include <timer.h>
++#include <asm/io.h>
++#include <linux/errno.h>
++
++#define DGT_COUNT	0x14
++#define DGT_ENABLE	0x18
++#define  TIMER_EN	BIT(0)
++
++struct msm7201a_timer_priv {
++	void __iomem *base;
++};
++
++static u64 msm7201a_timer_get_count(struct udevice *dev)
++{
++	struct msm7201a_timer_priv *priv = dev_get_priv(dev);
++
++	return timer_conv_64(readl(priv->base + DGT_COUNT));
++}
++
++static int msm7201a_timer_probe(struct udevice *dev)
++{
++	struct timer_dev_priv *uc_priv = dev_get_uclass_priv(dev);
++	struct msm7201a_timer_priv *priv = dev_get_priv(dev);
++
++	priv->base = dev_read_addr_ptr(dev);
++	if (!priv->base)
++		return -EINVAL;
++
++	uc_priv->clock_rate = dev_read_u32_default(dev, "clock-frequency",
++						   19200000);
++	writel(TIMER_EN, priv->base + DGT_ENABLE);
++
++	return 0;
++}
++
++static const struct timer_ops msm7201a_timer_ops = {
++	.get_count = msm7201a_timer_get_count,
++};
++
++static const struct udevice_id msm7201a_timer_ids[] = {
++	{ .compatible = "qcom,msm7201a-timer" },
++	{ }
++};
++
++U_BOOT_DRIVER(msm7201a_timer) = {
++	.name = "msm7201a_timer",
++	.id = UCLASS_TIMER,
++	.of_match = msm7201a_timer_ids,
++	.priv_auto = sizeof(struct msm7201a_timer_priv),
++	.probe = msm7201a_timer_probe,
++	.ops = &msm7201a_timer_ops,
++	.flags = DM_FLAG_PRE_RELOC,
++};
+diff --git a/drivers/video/Kconfig b/drivers/video/Kconfig
+index de0197b21cdb1a0707f8d0b2e8e4a3f0bb729737..47ae28be778e84537756194a7493505e698f1016 100644
+--- a/drivers/video/Kconfig
++++ b/drivers/video/Kconfig
+@@ -1012,6 +1012,14 @@ config VIDEO_DW_MIPI_DSI
+ 	  rather requires a SoC-specific glue driver to call it), it
+ 	  can not be enabled from the configuration menu.
+ 
++config VIDEO_MSM7201A_MDP
++	bool "Qualcomm MSM7201A MDP DMA2 to MDDI panel"
++	depends on VIDEO
++	help
++	  A frame buffer in RAM shown on an MDDI panel through the MDP's
++	  DMA2 channel, for the HTC Dream.  The boot loader must have the
++	  MDDI link and the panel up.
++
+ config VIDEO_SIMPLE
+ 	bool "Simple display driver for preconfigured display"
+ 	imply VIDEO_DAMAGE
+diff --git a/drivers/video/Makefile b/drivers/video/Makefile
+index 7a7b54e6b53b8c03e96ba3491a424451db8daa20..cbc55e4049c4d45091bab3ba5d25ebe027ea36c5 100644
+--- a/drivers/video/Makefile
++++ b/drivers/video/Makefile
+@@ -88,6 +88,7 @@ obj-$(CONFIG_VIDEO_NX) += nexell_display.o videomodes.o nexell/
+ obj-$(CONFIG_VIDEO_OMAP3) += omap3_dss.o
+ obj-$(CONFIG_VIDEO_DSI_HOST_SANDBOX) += sandbox_dsi_host.o
+ obj-$(CONFIG_VIDEO_SANDBOX_SDL) += sandbox_sdl.o
++obj-$(CONFIG_VIDEO_MSM7201A_MDP) += msm7201a_mdp.o
+ obj-$(CONFIG_VIDEO_SIMPLE) += simplefb.o
+ obj-$(CONFIG_VIDEO_VESA) += vesa.o
+ obj-$(CONFIG_VIDEO_SEPS525) += seps525.o
+diff --git a/drivers/video/msm7201a_mdp.c b/drivers/video/msm7201a_mdp.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..c5121a99556a17bba2fb59c07700eeaa9226dd95
+--- /dev/null
++++ b/drivers/video/msm7201a_mdp.c
+@@ -0,0 +1,207 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Qualcomm MSM7201A: a frame buffer in RAM pushed to an MDDI panel by the
++ * MDP's DMA2 channel.
++ *
++ * The boot loader (HBOOT) has the MDP, the MDDI host and the panel up;
++ * the panel keeps its own frame memory, so U-Boot only starts DMA2
++ * transfers of whatever changed.  Register use follows the mainline
++ * port's msm7201a-mddi-fb driver.
++ */
++
++#include <dm.h>
++#include <log.h>
++#include <time.h>
++#include <video.h>
++#include <cpu_func.h>
++#include <asm/cache.h>
++#include <linux/kernel.h>
++#include <asm/io.h>
++#include <linux/bitops.h>
++#include <linux/errno.h>
++
++#define MDP_INTR_STATUS		0x00024
++#define MDP_INTR_CLEAR		0x00028
++#define MDP_DMA2_DONE		BIT(2)
++#define MDP_DMA2_START		0x10044
++#define MDP_DMA2_CONFIG		0x10180
++#define MDP_DMA2_SIZE		0x10184
++#define MDP_DMA2_IBUF_ADDR	0x10188
++#define MDP_DMA2_IBUF_STRIDE	0x1018c
++#define MDP_DMA2_OUT_XY		0x10194
++#define MDP_MDDI_PARAM_WR_SEL	0x101a0
++#define MDP_MDDI_PARAM		0x101a4
++
++#define DMA_IBUF_NONCONTIGUOUS	BIT(21)
++#define DMA_IBUF_FORMAT_RGB565	BIT(20)
++#define DMA_DITHER_EN		BIT(17)
++#define DMA_OUT_SEL_MDDI	BIT(14)
++#define DMA_PACK_PATTERN_RGB	(0x21 << 8)
++#define DMA_PACK_TIGHT		BIT(6)
++#define DMA_DSTC0G_6BITS	BIT(1)
++#define DMA_DSTC1B_6BITS	BIT(3)
++#define DMA_DSTC2R_6BITS	BIT(5)
++
++#define MDDI_VDO_PACKET_DESC	0x5666
++#define MDDI_VDO_PACKET_PRIM	0x00c3
++#define MDDI_CMD		0x0000
++#define MDDI_CMD_LINK_ACTIVE	0x0900
++
++#define DMA2_TIMEOUT_MS		100
++
++struct msm_mdp_priv {
++	void __iomem *mdp;
++	void __iomem *mddi;
++	bool busy;
++	int pend_y1, pend_y2;	/* rows changed since the last transfer */
++};
++
++static int msm_mdp_wait(struct msm_mdp_priv *priv)
++{
++	ulong start = get_timer(0);
++
++	if (!priv->busy)
++		return 0;
++	while (!(readl(priv->mdp + MDP_INTR_STATUS) & MDP_DMA2_DONE)) {
++		if (get_timer(start) > DMA2_TIMEOUT_MS) {
++			priv->busy = false;
++			return -ETIMEDOUT;
++		}
++	}
++	writel(MDP_DMA2_DONE, priv->mdp + MDP_INTR_CLEAR);
++	priv->busy = false;
++
++	return 0;
++}
++
++static bool msm_mdp_busy(struct msm_mdp_priv *priv)
++{
++	if (priv->busy &&
++	    (readl(priv->mdp + MDP_INTR_STATUS) & MDP_DMA2_DONE)) {
++		writel(MDP_DMA2_DONE, priv->mdp + MDP_INTR_CLEAR);
++		priv->busy = false;
++	}
++
++	return priv->busy;
++}
++
++/*
++ * Called by video_sync() before it flushes the cache and as often as the
++ * console draws: collect the damaged rows, and start a DMA2 transfer of
++ * them (flushing them first) only when none is running.  Never waits, so
++ * the trackball's cyclic poll keeps running; video_idle() calls back
++ * every few ms and sends what piled up meanwhile.
++ */
++static int msm_mdp_sync(struct udevice *dev)
++{
++	struct video_priv *uc_priv = dev_get_uclass_priv(dev);
++	struct msm_mdp_priv *priv = dev_get_priv(dev);
++	ulong start, end;
++	int y1, y2;
++
++#ifdef CONFIG_VIDEO_DAMAGE
++	y1 = uc_priv->damage.ystart;
++	y2 = uc_priv->damage.yend;
++#else
++	y1 = 0;
++	y2 = uc_priv->ysize;
++#endif
++	if (y2 > y1) {
++		priv->pend_y1 = min(priv->pend_y1, y1);
++		priv->pend_y2 = max(priv->pend_y2, y2);
++	}
++	if (priv->pend_y2 <= priv->pend_y1 || msm_mdp_busy(priv))
++		return 0;
++	y1 = priv->pend_y1;
++	y2 = min_t(int, priv->pend_y2, uc_priv->ysize);
++	priv->pend_y1 = uc_priv->ysize;
++	priv->pend_y2 = 0;
++
++	start = (ulong)uc_priv->fb + y1 * uc_priv->line_length;
++	end = (ulong)uc_priv->fb + y2 * uc_priv->line_length;
++	flush_dcache_range(ALIGN_DOWN(start, ARCH_DMA_MINALIGN),
++			   ALIGN(end, ARCH_DMA_MINALIGN));
++
++	writel(MDDI_CMD_LINK_ACTIVE, priv->mddi + MDDI_CMD);
++	writel((y2 - y1) << 16 | uc_priv->xsize, priv->mdp + MDP_DMA2_SIZE);
++	writel(start, priv->mdp + MDP_DMA2_IBUF_ADDR);
++	writel(uc_priv->line_length, priv->mdp + MDP_DMA2_IBUF_STRIDE);
++	writel(y1 << 16, priv->mdp + MDP_DMA2_OUT_XY);
++	writel(0, priv->mdp + MDP_MDDI_PARAM_WR_SEL);
++	writel(MDDI_VDO_PACKET_DESC << 16 | MDDI_VDO_PACKET_PRIM,
++	       priv->mdp + MDP_MDDI_PARAM);
++	writel(DMA_IBUF_NONCONTIGUOUS | DMA_IBUF_FORMAT_RGB565 |
++	       DMA_DITHER_EN | DMA_OUT_SEL_MDDI | DMA_PACK_PATTERN_RGB |
++	       DMA_PACK_TIGHT | DMA_DSTC0G_6BITS | DMA_DSTC1B_6BITS |
++	       DMA_DSTC2R_6BITS, priv->mdp + MDP_DMA2_CONFIG);
++	writel(MDP_DMA2_DONE, priv->mdp + MDP_INTR_CLEAR);
++	writel(0, priv->mdp + MDP_DMA2_START);
++	priv->busy = true;
++
++	return 0;
++}
++
++static int msm_mdp_remove(struct udevice *dev)
++{
++	struct msm_mdp_priv *priv = dev_get_priv(dev);
++	int ret;
++
++	/* send what is still pending, then leave the MDP idle for Linux */
++	ret = msm_mdp_wait(priv);
++	msm_mdp_sync(dev);
++
++	return ret ?: msm_mdp_wait(priv);
++}
++
++static int msm_mdp_probe(struct udevice *dev)
++{
++	struct video_priv *uc_priv = dev_get_uclass_priv(dev);
++	struct msm_mdp_priv *priv = dev_get_priv(dev);
++
++	priv->mdp = dev_read_addr_index_ptr(dev, 0);
++	priv->mddi = dev_read_addr_index_ptr(dev, 1);
++	if (!priv->mdp || !priv->mddi)
++		return -EINVAL;
++
++	uc_priv->xsize = dev_read_u32_default(dev, "width", 320);
++	uc_priv->ysize = dev_read_u32_default(dev, "height", 480);
++	uc_priv->bpix = VIDEO_BPP16;
++	uc_priv->line_length = uc_priv->xsize * 2;
++	/* the sync op flushes exactly what it sends */
++	video_set_flush_dcache(dev, false);
++	priv->pend_y1 = 0;
++	priv->pend_y2 = uc_priv->ysize;
++
++	return 0;
++}
++
++static int msm_mdp_bind(struct udevice *dev)
++{
++	struct video_uc_plat *plat = dev_get_uclass_plat(dev);
++
++	plat->size = dev_read_u32_default(dev, "width", 320) *
++		     dev_read_u32_default(dev, "height", 480) * 2;
++
++	return 0;
++}
++
++static const struct video_ops msm_mdp_ops = {
++	.video_sync = msm_mdp_sync,
++};
++
++static const struct udevice_id msm_mdp_ids[] = {
++	{ .compatible = "qcom,msm7201a-mdp-dma2-fb" },
++	{ }
++};
++
++U_BOOT_DRIVER(msm7201a_mdp) = {
++	.name = "msm7201a_mdp",
++	.id = UCLASS_VIDEO,
++	.of_match = msm_mdp_ids,
++	.ops = &msm_mdp_ops,
++	.bind = msm_mdp_bind,
++	.probe = msm_mdp_probe,
++	.remove = msm_mdp_remove,
++	.priv_auto = sizeof(struct msm_mdp_priv),
++	.flags = DM_FLAG_OS_PREPARE,
++};
+diff --git a/include/configs/htc_dream.h b/include/configs/htc_dream.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..701a3874eddc34c77b10fc0c83ec632635bfdd58
+--- /dev/null
++++ b/include/configs/htc_dream.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * HTC Dream (T-Mobile G1), Qualcomm MSM7201A
++ */
++#ifndef __CONFIG_HTC_DREAM_H
++#define __CONFIG_HTC_DREAM_H
++
++#define CFG_SYS_SDRAM_BASE	0x10000000
++
++/*
++ * udelay() runs schedule() once per CFG_WD_PERIOD us: keep that short so
++ * the trackball's cyclic poll sees every Gray-code edge (2 ms apart in
++ * dreamyemu) while bootmenu sleeps in mdelay(10).
++ */
++#define CFG_WD_PERIOD		250
++
++/*
++ * EBI1 holds 0x10000000-0x16500000 for Linux.  zImage is loaded high and
++ * decompresses itself to 0x10008000, where U-Boot itself starts (it has
++ * relocated to the top of RAM by then).
++ */
++#define CFG_EXTRA_ENV_SETTINGS \
++	"kernel_addr_r=0x10800000\0" \
++	"fdt_addr_r=0x11800000\0" \
++	"fdtoverlay_addr_r=0x11900000\0" \
++	"ramdisk_addr_r=0x11a00000\0" \
++	"scriptaddr=0x11700000\0" \
++	"pxefile_addr_r=0x11600000\0" \
++	"fdtfile=qcom-msm7201a-htc-dream.dtb\0" \
++	"bootm_size=0x06000000\0" \
++	"fdt_high=0xffffffff\0" \
++	"bootsel_delay=5\0"
++
++#endif
